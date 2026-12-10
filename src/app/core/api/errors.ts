@@ -47,6 +47,7 @@ const texts: Record<string, string> = {
   too_many_files: 'Máximo 5 archivos por envío.',
   invalid_observaciones: 'Escribe las observaciones (máximo 2000 caracteres).',
   invalid_plantilla: 'Marca si es hecho superado o falta de legitimación por pasiva.',
+  response_not_retryable: 'Esa respuesta ya no está fallida; recarga para ver su estado.',
   blob_store_unavailable: 'No se pudo guardar o abrir el archivo. Intenta más tarde.',
   case_profile_outdated: 'Llegaron documentos nuevos a este caso. Recarga la ficha.',
   message_analysis_outdated: 'Llegó un análisis más reciente de este correo. Recarga la pantalla.',

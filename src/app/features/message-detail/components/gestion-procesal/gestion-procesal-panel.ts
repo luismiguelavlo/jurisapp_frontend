@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -16,6 +17,7 @@ import { errorText } from '../../../../core/api/errors';
 import type {
   CaseFolderItem,
   GestionPlantilla,
+  GestionResponse,
   GestionSuggestion,
   GestionSupport,
 } from '../../../../core/api/types';
@@ -24,10 +26,13 @@ import { AlertBanner } from '../../../../shared/components/alert-banner/alert-ba
 import { MaterialIcon } from '../../../../shared/components/material-icon/material-icon';
 import { CaseFileViewer } from '../../../cases/components/case-file-viewer/case-file-viewer';
 import { GestionDropzone, type GestionSubmission } from './gestion-dropzone';
+import { GestionResponseList } from './gestion-response-list';
 import { GestionSuggestionDialog } from './gestion-suggestion-dialog';
 import { GestionSupportList } from './gestion-support-list';
 
 const HIGHLIGHT_MS = 2500;
+/** Refresco del estado de las respuestas mientras alguna está en cola o en curso. */
+const POLL_MS = 5000;
 
 /**
  * Sección "Gestión procesal" del detalle del correo (SPEC 25): anexar de 1 a 5 PDF por envío y ver los ya
@@ -44,6 +49,7 @@ const HIGHLIGHT_MS = 2500;
     GestionDropzone,
     GestionSupportList,
     GestionSuggestionDialog,
+    GestionResponseList,
     CaseFileViewer,
   ],
   template: `
@@ -101,6 +107,20 @@ const HIGHLIGHT_MS = 2500;
           <app-alert-banner variant="error">{{ error() }}</app-alert-banner>
         }
 
+        @if (respuestas().length) {
+          <section class="flex flex-col gap-2" aria-label="Respuestas al juzgado">
+            <h3 class="m-0 text-label-default font-semibold text-on-surface-variant uppercase tracking-wide">
+              Respuestas al juzgado
+            </h3>
+            <app-gestion-response-list
+              [respuestas]="respuestas()"
+              [retrying]="retrying()"
+              (download)="downloadResponse($event)"
+              (retry)="retryResponse($event)"
+            />
+          </section>
+        }
+
         <section class="flex flex-col gap-2" aria-label="Soportes anexados">
           <h3 class="m-0 text-label-default font-semibold text-on-surface-variant uppercase tracking-wide">
             Soportes anexados
@@ -155,6 +175,9 @@ export class GestionProcesalPanel {
   readonly error = signal<string | null>(null);
   readonly recent = signal<string[]>([]);
   readonly viewing = signal<CaseFolderItem | null>(null);
+  readonly respuestas = signal<GestionResponse[]>([]);
+  readonly retrying = signal<string | null>(null);
+  private pollTimer: ReturnType<typeof setTimeout> | undefined;
   /** Envío en espera porque la IA sugiere otro tipo de respuesta. */
   readonly review = signal<{ submission: GestionSubmission; suggestion: GestionSuggestion } | null>(null);
 
@@ -171,17 +194,77 @@ export class GestionProcesalPanel {
       this.messageId();
       untracked(() => void this.load());
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.pollTimer));
   }
 
   async load(): Promise<void> {
     this.loading.set(true);
     this.loadError.set(null);
     try {
-      this.soportes.set((await gestionApi.list(this.messageId())).soportes);
+      const data = await gestionApi.list(this.messageId());
+      this.soportes.set(data.soportes);
+      this.setResponses(data.respuestas ?? []);
     } catch (e) {
       this.loadError.set(errorText(e instanceof ApiError ? e.code : null));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** Refresca solo las respuestas (mientras alguna está en cola o en curso). */
+  private async refreshResponses(): Promise<void> {
+    try {
+      this.setResponses((await gestionApi.list(this.messageId())).respuestas ?? []);
+    } catch {
+      this.schedulePoll();
+    }
+  }
+
+  private setResponses(list: GestionResponse[]): void {
+    this.respuestas.set(list);
+    this.schedulePoll();
+  }
+
+  private schedulePoll(): void {
+    clearTimeout(this.pollTimer);
+    if (this.respuestas().some((r) => r.status === 'pending' || r.status === 'running')) {
+      this.pollTimer = setTimeout(() => void this.refreshResponses(), POLL_MS);
+    }
+  }
+
+  async retryResponse(r: GestionResponse): Promise<void> {
+    this.retrying.set(r.id);
+    try {
+      await gestionApi.retryResponse(this.messageId(), r.id);
+      this.toast.show('Respuesta en cola de nuevo');
+    } catch (e) {
+      this.toast.push({
+        type: 'error',
+        title: 'No se pudo reintentar',
+        description: errorText(e instanceof ApiError ? e.code : null),
+      });
+    } finally {
+      this.retrying.set(null);
+      await this.refreshResponses();
+    }
+  }
+
+  async downloadResponse(r: GestionResponse): Promise<void> {
+    if (!r.item_id) return;
+    try {
+      const blob = await caseFilesApi.content(r.item_id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = r.filename || 'respuesta.docx';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      this.toast.push({
+        type: 'error',
+        title: 'No se pudo descargar',
+        description: errorText(e instanceof ApiError ? e.code : null),
+      });
     }
   }
 
@@ -220,6 +303,7 @@ export class GestionProcesalPanel {
       this.soportes.update((s) => [...s, ...created]);
       this.dropzone()?.clear();
       this.flash(created.map((c) => c.item_id));
+      void this.refreshResponses();
       this.toast.push({
         type: 'success',
         title: 'Gestión enviada',

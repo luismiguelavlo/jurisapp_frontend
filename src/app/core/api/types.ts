@@ -472,9 +472,34 @@ export interface GestionSupport {
   observaciones: string | null;
 }
 
+export type GestionResponseStatus = 'pending' | 'running' | 'sent' | 'skipped' | 'failed';
+
+/** Respuesta automática al juzgado de un envío de la gestión procesal (SPEC 27). */
+export interface GestionResponse {
+  id: string;
+  status: GestionResponseStatus;
+  /** La que se usó; null mientras no se ha redactado. */
+  plantilla: GestionPlantilla | null;
+  plantilla_elegida: GestionPlantilla | null;
+  motivo: string | null;
+  error_code: string | null;
+  observaciones: string;
+  requested_by: string;
+  attempts: number;
+  to_address: string | null;
+  cc_addresses: string[] | null;
+  created_at: string;
+  sent_at: string | null;
+  /** Item del Word en el expediente; descarga con GET /case-files/items/{item_id}/content. */
+  item_id: string | null;
+  filename: string | null;
+}
+
 export interface GestionProcesal {
   /** Del más antiguo al más reciente; sin los de la papelera. */
   soportes: GestionSupport[];
+  /** Del más antiguo al más reciente; vacía con la respuesta automática desactivada. */
+  respuestas?: GestionResponse[];
 }
 
 /** Máximo de PDF por envío en la gestión procesal (sin tope total por correo). */

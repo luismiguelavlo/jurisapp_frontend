@@ -198,6 +198,9 @@ export const gestionApi = {
       body: form,
     });
   },
+  /** Vuelve a poner en cola una respuesta `failed` (409 response_not_retryable si no lo está). */
+  retryResponse: (messageId: string, responseId: string) =>
+    api<void>(`/messages/${messageId}/gestion-procesal/respuestas/${responseId}/reintentar`, { method: 'POST' }),
   /** Plantilla que ve el modelo en la observación (sin saber la marcada). 409 si la respuesta automática está apagada. */
   suggest: (messageId: string, observaciones: string) =>
     api<T.GestionSuggestion>(`/messages/${messageId}/gestion-procesal/sugerencia`, {
