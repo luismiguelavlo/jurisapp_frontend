@@ -17,6 +17,7 @@ import { AlertBanner } from '../../shared/components/alert-banner/alert-banner';
 import { EntityDetectionCard } from './components/entity-detection-card/entity-detection-card';
 import { EntityNameForm } from './components/entity-name-form/entity-name-form';
 import { EntityNamesTable } from './components/entity-names-table/entity-names-table';
+import { ResponseProfileCard } from './components/response-profile-card/response-profile-card';
 
 /** Mensajes del formulario (§7.2), más explícitos que los de `errorText`. */
 const FORM_ERRORS: Record<string, string> = {
@@ -30,7 +31,7 @@ const FORM_ERRORS: Record<string, string> = {
 @Component({
   selector: 'app-entity-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, EntityDetectionCard, EntityNameForm, EntityNamesTable],
+  imports: [AlertBanner, EntityDetectionCard, EntityNameForm, EntityNamesTable, ResponseProfileCard],
   template: `
     <div class="w-full max-w-[880px] mx-auto px-4 md:px-6 lg:px-8 py-6 flex flex-col gap-5">
       <header>
@@ -103,6 +104,8 @@ const FORM_ERRORS: Record<string, string> = {
           }
         </section>
       }
+
+      <app-response-profile-card [canManage]="canManage()" />
     </div>
   `,
 })

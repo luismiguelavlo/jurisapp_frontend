@@ -128,6 +128,13 @@ export const entityNamesApi = {
   remove: (id: string) => api<void>(`/tenant/entity-names/${id}`, { method: 'DELETE' }),
 };
 
+/** SPEC 27: entidad que contesta y quien firma las respuestas automáticas. GET 404 = sin configurar. */
+export const responseProfileApi = {
+  get: () => api<T.ResponseProfile>('/tenant/response-profile'),
+  save: (body: T.ResponseProfileIn) =>
+    api<T.ResponseProfile>('/tenant/response-profile', { method: 'PUT', body: JSON.stringify(body) }),
+};
+
 export const caseFilesApi = {
   tree: (caseId: string) => api<T.CaseFiles>(`/cases/${caseId}/files`),
   unassigned: (cursor?: string | null, limit = 50) => {

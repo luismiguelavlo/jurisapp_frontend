@@ -491,6 +491,20 @@ export const GESTION_PLANTILLA_LABEL: Record<GestionPlantilla, string> = {
   falta_legitimacion_pasiva: 'Falta de legitimación por pasiva',
 };
 
+/** Entidad que contesta y quien firma las respuestas automáticas al juzgado (SPEC 27). */
+export interface ResponseProfileIn {
+  entidad_nombre: string;
+  entidad_nit: string;
+  firmante_nombre: string;
+  firmante_identificacion: string;
+  firmante_tarjeta_profesional: string | null;
+}
+
+export interface ResponseProfile extends ResponseProfileIn {
+  updated_by: string;
+  updated_at: string;
+}
+
 /** POST /messages/{id}/gestion-procesal/sugerencia: lo que ve el modelo en la observación. */
 export interface GestionSuggestion {
   plantilla: GestionPlantilla | 'ninguna';
