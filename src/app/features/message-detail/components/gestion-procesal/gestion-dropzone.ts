@@ -55,7 +55,7 @@ export interface GestionSubmission {
             <strong class="font-semibold text-primary">Selecciona</strong> o arrastra los PDF de soporte
           </span>
           <span class="text-caption text-on-surface-variant">
-            Solo PDF · hasta {{ maxFiles }} por envío · máximo 25 MB cada uno
+            Opcional · solo PDF · hasta {{ maxFiles }} por envío · máximo 25 MB cada uno
           </span>
         </span>
         <input
@@ -105,6 +105,7 @@ export interface GestionSubmission {
             {{ queue().length - maxFiles === 1 ? 'archivo' : 'archivos' }} o anéxalos en otro envío.
           </p>
         }
+      }
 
         <div class="flex flex-col gap-1">
           <label for="gestion-observaciones" class="text-label-compact font-semibold text-on-surface">
@@ -128,7 +129,7 @@ export interface GestionSubmission {
           ></textarea>
           <div id="gestion-observaciones-hint" class="flex items-start justify-between gap-2 text-caption">
             <span [class]="observacionesError() ? 'text-error' : 'text-on-surface-variant'">
-              {{ observacionesError() ?? 'Obligatorio. Se guarda junto con los soportes de este envío.' }}
+              {{ observacionesError() ?? 'Obligatorio. Con ella se redacta la respuesta al juzgado.' }}
             </span>
             <span class="shrink-0 text-on-surface-variant tabular-nums">
               {{ observaciones().length }}/{{ maxObservaciones }}
@@ -158,11 +159,10 @@ export interface GestionSubmission {
             [disabled]="!canSubmit()"
             (click)="submitQueue()"
           >
-            <app-material-icon [name]="busy() ? 'progress_activity' : 'attach_file'" [size]="16" [className]="busy() ? 'animate-spin' : ''" />
-            {{ busy() ? 'Anexando…' : submitLabel() }}
+            <app-material-icon [name]="busy() ? 'progress_activity' : 'send'" [size]="16" [className]="busy() ? 'animate-spin' : ''" />
+            {{ busy() ? 'Enviando…' : submitLabel() }}
           </button>
         </div>
-      }
     </div>
   `,
 })
@@ -181,7 +181,7 @@ export class GestionDropzone {
     return text.length > 0 && text.length <= this.maxObservaciones;
   });
   readonly observacionesError = computed(() =>
-    this.touched() && !this.observacionesValid() ? 'Escribe las observaciones para anexar los soportes.' : null,
+    this.touched() && !this.observacionesValid() ? 'Escribe las observaciones para enviar.' : null,
   );
   readonly formatBytes = formatBytes;
   readonly dragOver = signal(false);
@@ -193,14 +193,13 @@ export class GestionDropzone {
     () =>
       !this.busy() &&
       !this.overLimit() &&
-      this.valid().length > 0 &&
       this.valid().length === this.queue().length &&
       this.observacionesValid() &&
       this.plantilla() !== null,
   );
   readonly submitLabel = computed(() => {
     const n = this.valid().length;
-    return `Anexar ${n} ${n === 1 ? 'soporte' : 'soportes'}`;
+    return n ? `Enviar con ${n} ${n === 1 ? 'soporte' : 'soportes'}` : 'Enviar respuesta';
   });
 
   onDragOver(event: DragEvent): void {

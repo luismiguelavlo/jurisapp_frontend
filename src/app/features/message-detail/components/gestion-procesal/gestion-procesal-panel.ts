@@ -222,8 +222,10 @@ export class GestionProcesalPanel {
       this.flash(created.map((c) => c.item_id));
       this.toast.push({
         type: 'success',
-        title: created.length === 1 ? 'Soporte anexado' : `${created.length} soportes anexados`,
-        description: 'Ya están en el expediente del proceso.',
+        title: 'Gestión enviada',
+        description: created.length
+          ? `${created.length === 1 ? 'El soporte quedó' : `Los ${created.length} soportes quedaron`} en el expediente. La respuesta al juzgado se envía en unos segundos.`
+          : 'La respuesta al juzgado se envía en unos segundos.',
       });
     } catch (e) {
       const code = e instanceof ApiError ? e.code : null;
