@@ -468,6 +468,8 @@ export interface GestionSupport {
   uploaded_by_last_name: string | null;
   uploaded_by_email: string;
   created_at: string;
+  /** Observaciones del envío en que se anexó (las mismas para todos sus PDF); null en soportes anteriores. */
+  observaciones: string | null;
 }
 
 export interface GestionProcesal {
@@ -477,6 +479,23 @@ export interface GestionProcesal {
 
 /** Máximo de PDF por envío en la gestión procesal (sin tope total por correo). */
 export const GESTION_MAX_FILES = 5;
+
+/** Máximo de caracteres de las observaciones de un envío de la gestión procesal. */
+export const GESTION_OBSERVACIONES_MAX = 2000;
+
+/** Plantilla de la contestación al juzgado que marca el revisor (SPEC 27); manda sobre la del modelo. */
+export type GestionPlantilla = 'hecho_superado' | 'falta_legitimacion_pasiva';
+
+export const GESTION_PLANTILLA_LABEL: Record<GestionPlantilla, string> = {
+  hecho_superado: 'Hecho superado',
+  falta_legitimacion_pasiva: 'Falta de legitimación por pasiva',
+};
+
+/** POST /messages/{id}/gestion-procesal/sugerencia: lo que ve el modelo en la observación. */
+export interface GestionSuggestion {
+  plantilla: GestionPlantilla | 'ninguna';
+  motivo: string;
+}
 
 export interface CaseItemRef {
   id: string;

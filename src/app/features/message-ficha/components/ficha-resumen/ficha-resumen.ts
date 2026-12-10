@@ -30,7 +30,7 @@ export class FichaResumen {
 
   readonly resumen = computed(() => {
     const f = this.ficha();
-    return f.hechos_resumen?.trim() || f.resumen_lectura?.trim() || null;
+    return f.resumen_lectura?.trim() || f.hechos_resumen?.trim() || null;
   });
 
   readonly identificacion = computed(() =>

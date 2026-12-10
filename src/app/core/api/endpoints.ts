@@ -180,15 +180,23 @@ export const caseFilesApi = {
 /** Gestión procesal del correo (SPEC 25): soportes PDF que quedan en el expediente del caso. */
 export const gestionApi = {
   list: (messageId: string) => api<T.GestionProcesal>(`/messages/${messageId}/gestion-procesal`),
-  /** De 1 a 5 PDF por envío; todos o ninguno. */
-  upload: (messageId: string, files: File[]) => {
+  /** De 1 a 5 PDF por envío con sus observaciones (obligatorias); todos o ninguno. */
+  upload: (messageId: string, files: File[], observaciones: string, plantilla?: T.GestionPlantilla | null) => {
     const form = new FormData();
+    form.append('observaciones', observaciones);
+    if (plantilla) form.append('plantilla', plantilla);
     for (const f of files) form.append('files', f);
     return api<T.GestionSupport[]>(`/messages/${messageId}/gestion-procesal`, {
       method: 'POST',
       body: form,
     });
   },
+  /** Plantilla que ve el modelo en la observación (sin saber la marcada). 409 si la respuesta automática está apagada. */
+  suggest: (messageId: string, observaciones: string) =>
+    api<T.GestionSuggestion>(`/messages/${messageId}/gestion-procesal/sugerencia`, {
+      method: 'POST',
+      body: JSON.stringify({ observaciones }),
+    }),
 };
 
 export const dashboardApi = {

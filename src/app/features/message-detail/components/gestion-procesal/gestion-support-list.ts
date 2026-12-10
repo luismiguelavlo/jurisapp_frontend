@@ -4,7 +4,7 @@ import { formatBogotaDateTime, formatBytes } from '../../../../core/utils/date-f
 import { displayName } from '../../../../core/utils/person-name';
 import { MaterialIcon } from '../../../../shared/components/material-icon/material-icon';
 
-/** Soportes ya anexados a la gestión procesal: nombre, quién y cuándo, ver y descargar. */
+/** Soportes ya anexados a la gestión procesal: nombre, quién y cuándo, observaciones, ver y descargar. */
 @Component({
   selector: 'app-gestion-support-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,6 +29,11 @@ import { MaterialIcon } from '../../../../shared/components/material-icon/materi
               <span class="text-caption text-on-surface-variant">
                 {{ formatBytes(s.size_bytes) }} · {{ displayName(person(s)) }} · {{ formatDate(s.created_at) }}
               </span>
+              @if (s.observaciones) {
+                <span class="mt-1 text-body-compact text-on-surface whitespace-pre-line break-words max-w-full">
+                  <span class="font-semibold text-on-surface-variant">Observaciones:</span> {{ s.observaciones }}
+                </span>
+              }
             </button>
             <div class="shrink-0 flex items-center gap-0.5">
               <button

@@ -20,7 +20,7 @@ import { FICHA_TEXTAREA, type FichaPatch, inputValue, orNull } from '../../ficha
           rows="6"
           [class]="textarea"
           [value]="text() ?? ''"
-          (change)="patched.emit({ hechos_resumen: orNull(value($event)) })"
+          (change)="patched.emit({ resumen_lectura: orNull(value($event)) })"
         ></textarea>
       </div>
     </section>

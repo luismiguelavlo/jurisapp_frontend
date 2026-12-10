@@ -13,12 +13,18 @@ import { RouterLink } from '@angular/router';
 import { ApiError } from '../../../../core/api/client';
 import { caseFilesApi, gestionApi } from '../../../../core/api/endpoints';
 import { errorText } from '../../../../core/api/errors';
-import type { CaseFolderItem, GestionSupport } from '../../../../core/api/types';
+import type {
+  CaseFolderItem,
+  GestionPlantilla,
+  GestionSuggestion,
+  GestionSupport,
+} from '../../../../core/api/types';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AlertBanner } from '../../../../shared/components/alert-banner/alert-banner';
 import { MaterialIcon } from '../../../../shared/components/material-icon/material-icon';
 import { CaseFileViewer } from '../../../cases/components/case-file-viewer/case-file-viewer';
-import { GestionDropzone } from './gestion-dropzone';
+import { GestionDropzone, type GestionSubmission } from './gestion-dropzone';
+import { GestionSuggestionDialog } from './gestion-suggestion-dialog';
 import { GestionSupportList } from './gestion-support-list';
 
 const HIGHLIGHT_MS = 2500;
@@ -31,7 +37,15 @@ const HIGHLIGHT_MS = 2500;
 @Component({
   selector: 'app-gestion-procesal-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AlertBanner, MaterialIcon, RouterLink, GestionDropzone, GestionSupportList, CaseFileViewer],
+  imports: [
+    AlertBanner,
+    MaterialIcon,
+    RouterLink,
+    GestionDropzone,
+    GestionSupportList,
+    GestionSuggestionDialog,
+    CaseFileViewer,
+  ],
   template: `
     <article class="bg-surface-container-lowest rounded-xl shadow-sm flex flex-col" aria-labelledby="gestion-title">
       <header
@@ -112,6 +126,15 @@ const HIGHLIGHT_MS = 2500;
       </div>
     </article>
 
+    @if (review(); as r) {
+      <app-gestion-suggestion-dialog
+        [chosen]="r.submission.plantilla"
+        [suggestion]="r.suggestion"
+        (confirmed)="confirmReview($event)"
+        (cancelled)="review.set(null)"
+      />
+    }
+
     @if (viewing(); as item) {
       <app-case-file-viewer [item]="item" (close)="viewing.set(null)" (download)="downloadItem(item)" />
     }
@@ -132,6 +155,8 @@ export class GestionProcesalPanel {
   readonly error = signal<string | null>(null);
   readonly recent = signal<string[]>([]);
   readonly viewing = signal<CaseFolderItem | null>(null);
+  /** Envío en espera porque la IA sugiere otro tipo de respuesta. */
+  readonly review = signal<{ submission: GestionSubmission; suggestion: GestionSuggestion } | null>(null);
 
   /** Abre el expediente del caso en la carpeta "Gestión procesal" (la del soporte más reciente). */
   readonly expedienteLink = computed(() => {
@@ -160,11 +185,38 @@ export class GestionProcesalPanel {
     }
   }
 
-  async upload(files: File[]): Promise<void> {
+  /**
+   * Antes de enviar, la IA clasifica la observación sin saber lo marcado. Si sugiere otra cosa, se le muestra al
+   * revisor y decide; si la IA no responde (o la respuesta automática está apagada), se envía sin preguntar.
+   */
+  async upload(submission: GestionSubmission): Promise<void> {
+    this.uploading.set(true);
+    this.error.set(null);
+    let suggestion: GestionSuggestion | null = null;
+    try {
+      suggestion = await gestionApi.suggest(this.messageId(), submission.observaciones);
+    } catch {
+      suggestion = null;
+    }
+    if (suggestion && suggestion.plantilla !== submission.plantilla) {
+      this.uploading.set(false);
+      this.review.set({ submission, suggestion });
+      return;
+    }
+    await this.send(submission);
+  }
+
+  confirmReview(plantilla: GestionPlantilla): void {
+    const pending = this.review();
+    this.review.set(null);
+    if (pending) void this.send({ ...pending.submission, plantilla });
+  }
+
+  private async send({ files, observaciones, plantilla }: GestionSubmission): Promise<void> {
     this.uploading.set(true);
     this.error.set(null);
     try {
-      const created = await gestionApi.upload(this.messageId(), files);
+      const created = await gestionApi.upload(this.messageId(), files, observaciones, plantilla);
       this.soportes.update((s) => [...s, ...created]);
       this.dropzone()?.clear();
       this.flash(created.map((c) => c.item_id));

@@ -136,16 +136,9 @@ import type { DocumentPageRef, FichaPatch } from './ficha-ui';
         }
 
         @if (draft(); as f) {
-          @if (editing() && (f.resumen_lectura || f.observaciones)) {
+          @if (editing() && f.observaciones) {
             <div class="rounded-lg bg-[#FEF7E6] text-[#5B4300] px-4 py-3 text-body-default leading-relaxed">
-              @if (f.resumen_lectura) {
-                <p class="m-0"><strong>Observaciones de la lectura:</strong> {{ f.resumen_lectura }}</p>
-              }
-              @if (f.observaciones) {
-                <p class="m-0" [class.mt-2]="!!f.resumen_lectura">
-                  <strong>Para revisar:</strong> {{ f.observaciones }}
-                </p>
-              }
+              <p class="m-0"><strong>Para revisar:</strong> {{ f.observaciones }}</p>
             </div>
           }
 
@@ -163,7 +156,7 @@ import type { DocumentPageRef, FichaPatch } from './ficha-ui';
             </div>
             }
           } @else {
-          <app-edit-resumen [text]="f.hechos_resumen" (patched)="patch($event)" />
+          <app-edit-resumen [text]="f.resumen_lectura ?? f.hechos_resumen" (patched)="patch($event)" />
           <app-edit-identificacion [ficha]="f" [recibidoAt]="recibidoAt()" (patched)="patch($event)" />
           <app-edit-objeto [ficha]="f" (patched)="patch($event)" />
 

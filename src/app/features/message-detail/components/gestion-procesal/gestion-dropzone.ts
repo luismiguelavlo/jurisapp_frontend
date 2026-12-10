@@ -1,7 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { GESTION_MAX_FILES, UPLOAD_MAX_BYTES } from '../../../../core/api/types';
+import {
+  GESTION_MAX_FILES,
+  GESTION_OBSERVACIONES_MAX,
+  type GestionPlantilla,
+  UPLOAD_MAX_BYTES,
+} from '../../../../core/api/types';
 import { formatBytes } from '../../../../core/utils/date-format';
 import { MaterialIcon } from '../../../../shared/components/material-icon/material-icon';
+import { GestionPlantillaChoice } from './gestion-plantilla-choice';
 
 interface QueuedFile {
   id: string;
@@ -9,14 +15,20 @@ interface QueuedFile {
   error: string | null;
 }
 
+export interface GestionSubmission {
+  files: File[];
+  observaciones: string;
+  plantilla: GestionPlantilla;
+}
+
 /**
- * Selección de soportes de la gestión procesal: arrastrar o elegir PDF, revisar la cola (máximo 5 por envío)
- * y anexarlos. La validación aquí es de cortesía; el backend vuelve a validar extensión y firma.
+ * Selección de soportes de la gestión procesal: arrastrar o elegir PDF, revisar la cola (máximo 5 por envío),
+ * escribir las observaciones (obligatorias) y anexarlos. La validación aquí es de cortesía; el backend vuelve a validar extensión y firma.
  */
 @Component({
   selector: 'app-gestion-dropzone',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MaterialIcon],
+  imports: [MaterialIcon, GestionPlantillaChoice],
   template: `
     <div class="flex flex-col gap-3">
       <label
@@ -94,6 +106,43 @@ interface QueuedFile {
           </p>
         }
 
+        <div class="flex flex-col gap-1">
+          <label for="gestion-observaciones" class="text-label-compact font-semibold text-on-surface">
+            Observaciones <span class="text-error" aria-hidden="true">*</span>
+          </label>
+          <textarea
+            id="gestion-observaciones"
+            rows="3"
+            required
+            aria-required="true"
+            [attr.aria-invalid]="observacionesError() ? 'true' : null"
+            aria-describedby="gestion-observaciones-hint"
+            class="w-full resize-y rounded-md border bg-surface-container-lowest px-3 py-2 text-body-compact text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+            [class]="observacionesError() ? 'border-error' : 'border-outline-variant'"
+            placeholder="Describe qué se hizo con este correo y qué contienen los soportes"
+            [maxLength]="maxObservaciones"
+            [disabled]="busy()"
+            [value]="observaciones()"
+            (input)="onObservaciones($event)"
+            (blur)="touched.set(true)"
+          ></textarea>
+          <div id="gestion-observaciones-hint" class="flex items-start justify-between gap-2 text-caption">
+            <span [class]="observacionesError() ? 'text-error' : 'text-on-surface-variant'">
+              {{ observacionesError() ?? 'Obligatorio. Se guarda junto con los soportes de este envío.' }}
+            </span>
+            <span class="shrink-0 text-on-surface-variant tabular-nums">
+              {{ observaciones().length }}/{{ maxObservaciones }}
+            </span>
+          </div>
+        </div>
+
+        <app-gestion-plantilla-choice
+          [value]="plantilla()"
+          [disabled]="busy()"
+          [error]="touched() && !plantilla()"
+          (changed)="plantilla.set($event)"
+        />
+
         <div class="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
@@ -120,9 +169,20 @@ interface QueuedFile {
 export class GestionDropzone {
   readonly busy = input(false);
   readonly disabled = input(false);
-  readonly submit = output<File[]>();
+  readonly submit = output<GestionSubmission>();
 
   readonly maxFiles = GESTION_MAX_FILES;
+  readonly maxObservaciones = GESTION_OBSERVACIONES_MAX;
+  readonly observaciones = signal('');
+  readonly plantilla = signal<GestionPlantilla | null>(null);
+  readonly touched = signal(false);
+  readonly observacionesValid = computed(() => {
+    const text = this.observaciones().trim();
+    return text.length > 0 && text.length <= this.maxObservaciones;
+  });
+  readonly observacionesError = computed(() =>
+    this.touched() && !this.observacionesValid() ? 'Escribe las observaciones para anexar los soportes.' : null,
+  );
   readonly formatBytes = formatBytes;
   readonly dragOver = signal(false);
   readonly queue = signal<QueuedFile[]>([]);
@@ -130,7 +190,13 @@ export class GestionDropzone {
   readonly valid = computed(() => this.queue().filter((q) => !q.error));
   readonly overLimit = computed(() => this.queue().length > this.maxFiles);
   readonly canSubmit = computed(
-    () => !this.busy() && !this.overLimit() && this.valid().length > 0 && this.valid().length === this.queue().length,
+    () =>
+      !this.busy() &&
+      !this.overLimit() &&
+      this.valid().length > 0 &&
+      this.valid().length === this.queue().length &&
+      this.observacionesValid() &&
+      this.plantilla() !== null,
   );
   readonly submitLabel = computed(() => {
     const n = this.valid().length;
@@ -161,12 +227,27 @@ export class GestionDropzone {
     this.queue.update((q) => q.filter((x) => x.id !== id));
   }
 
+  onObservaciones(event: Event): void {
+    this.observaciones.set((event.target as HTMLTextAreaElement).value);
+  }
+
   clear(): void {
     this.queue.set([]);
+    this.observaciones.set('');
+    this.plantilla.set(null);
+    this.touched.set(false);
   }
 
   submitQueue(): void {
-    if (this.canSubmit()) this.submit.emit(this.queue().map((q) => q.file));
+    this.touched.set(true);
+    const plantilla = this.plantilla();
+    if (this.canSubmit() && plantilla) {
+      this.submit.emit({
+        files: this.queue().map((q) => q.file),
+        observaciones: this.observaciones().trim(),
+        plantilla,
+      });
+    }
   }
 
   private add(files: File[]): void {
